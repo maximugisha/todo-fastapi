@@ -1,6 +1,6 @@
-# Modular Todo API (FastAPI + SQLite + JWT)
+# Modular Todo API (FastAPI + PostgreSQL + JWT)
 
-This repository contains a modular Todo backend built with FastAPI, SQLAlchemy (SQLite), and JWT authentication. It includes:
+This repository contains a modular Todo backend built with FastAPI, SQLAlchemy (PostgreSQL by default), and JWT authentication. It includes:
 - Auth module: signup, login (form and JSON), profile, admin flag.
 - Todos module: lists and items CRUD, archiving, completion.
 - Calendar module: pluggable calendar service with a Google placeholder.
@@ -13,17 +13,42 @@ This README is tailored to help a .NET frontend team integrate with the API.
 - Python 3.10+
 - Create/activate a virtual environment, then:
   pip install -r requirements.txt
+  
+  # Ensure a PostgreSQL instance is available (example via Docker):
+  docker run --name postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=todo -p 5432:5432 -d postgres:16
+  
+  # Set DATABASE_URL if different from the default
+  # set DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/todo  (Windows PowerShell)
+  # export DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/todo (Linux/macOS)
+  
+  # Development (auto-reload):
   uvicorn main:app --reload
+  
+  # Production (Linux/macOS):
+  # Gunicorn needs the uvicorn worker class
+  gunicorn -k uvicorn.workers.UvicornWorker -w 2 -b 0.0.0.0:8000 main:app
+
+Notes:
+- Gunicorn is not supported on Windows. On Windows, use: uvicorn main:app --host 0.0.0.0 --port 8000
 
 API will be available at: http://127.0.0.1:8000
 Open interactive docs at: http://127.0.0.1:8000/docs
 
-Environment variables (optional):
-- DATABASE_URL (default: sqlite:///./todo.db)
-- JWT_SECRET (default: dev-secret-change-me)
-- JWT_EXPIRE_MINUTES (default: 60)
+Environment variables
+- Where to store them:
+  - Local development: create a file named .env at the project root (copy .env.example) — these are auto-loaded by the app.
+  - Docker: pass -e KEY=VALUE or use --env-file .env
+  - GitHub Actions: configure as repository or environment secrets and map to env in workflow steps.
+  - Servers (systemd, Kubernetes, etc.): set as environment variables in your process manager.
+- Required/important:
+  - JWT_SECRET: secret key used to sign JWTs (no default in production; development default is dev-secret-change-me).
+  - DATABASE_URL: SQLAlchemy URL for your DB (default: postgresql+psycopg2://postgres:postgres@localhost:5432/todo). For SQLite dev: sqlite:///./todo.db
+- Optional:
+  - JWT_EXPIRE_MINUTES: token lifetime in minutes (default: 60)
+  - CALENDAR_PROVIDER: calendar provider name (e.g., google|noop) [placeholder]
+  - GOOGLE_TOKEN_JSON_PATH: path to OAuth token/credentials if using Google [placeholder]
 
-SQLite schema is auto-created at startup. A lightweight migration adds users.is_admin if missing.
+Database schema is auto-created at startup. When using SQLite, a lightweight migration adds users.is_admin if missing; with PostgreSQL, use Alembic for production-grade migrations.
 
 ## Authentication
 
@@ -89,7 +114,11 @@ Admin (requires user.is_admin = true)
 - GET  /admin/items -> List<{ id, title, completed, list_id }>
 
 How to assign admin:
-- There is no public API to promote a user in this demo. Set users.is_admin = 1 in the database, or seed your first user as admin manually. Example with SQLite CLI:
+- There is no public API to promote a user in this demo. Set users.is_admin = 1 in the database, or seed your first user as admin manually.
+  PostgreSQL (psql):
+  psql "$DATABASE_URL" -c "UPDATE users SET is_admin = TRUE WHERE email = 'user@example.com';"
+  
+  SQLite (legacy/dev):
   sqlite3 todo.db
   UPDATE users SET is_admin = 1 WHERE email = 'user@example.com';
 
@@ -143,3 +172,39 @@ CORS is open to all origins by default to simplify frontend dev. Adjust in main.
 - Add user management endpoints to grant/revoke admin in-app.
 - Add pagination and search.
 - Add Alembic migrations for production use.
+
+
+## Docker
+
+Build locally:
+- docker build -t todo-api:latest .
+
+Run locally against Postgres (with docker network and a db container):
+- docker run --name postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=todo -p 5432:5432 -d postgres:16
+- docker run --name todo-api --link postgres:postgres -p 8000:8000 -e JWT_SECRET=change-me -e DATABASE_URL=postgresql+psycopg2://postgres:postgres@postgres:5432/todo todo-api:latest
+
+For SQLite (legacy/dev):
+- docker run --name todo-api -p 8000:8000 -e JWT_SECRET=change-me -e DATABASE_URL=sqlite:///./todo.db -v %cd%/todo.db:/app/todo.db todo-api:latest
+  - On Linux/macOS: use $(pwd) instead of %cd%.
+
+Healthcheck: container exposes GET / on port 8000 and includes a Docker HEALTHCHECK.
+
+## CI/CD (GitHub Actions + GHCR)
+
+Workflows added:
+- .github/workflows/ci.yml: Installs deps, lints, and smoke-tests startup on push/PR to main.
+- .github/workflows/docker-publish.yml: Builds and pushes image to GitHub Container Registry (GHCR) on push to main and on releases.
+
+Image tags:
+- ghcr.io/<owner>/<repo>:latest (on main)
+- ghcr.io/<owner>/<repo>:<git-sha>
+- ghcr.io/<owner>/<repo>:<tag> (on release)
+
+How to pull and run from GHCR:
+- echo "<GHCR_TOKEN>" | docker login ghcr.io -u <your-username> --password-stdin
+- docker pull ghcr.io/<owner>/<repo>:latest
+- docker run -p 8000:8000 ghcr.io/<owner>/<repo>:latest
+
+Notes:
+- Set JWT_SECRET in production.
+- If using SQLite, mount a persistent volume for todo.db; for production consider an external DB and set DATABASE_URL.

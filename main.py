@@ -1,5 +1,9 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from dotenv import load_dotenv
+
+# Load variables from a local .env if present (no-op in production if not provided)
+load_dotenv()
 
 from core.database import Base, engine
 from modules.auth import models as auth_models  # noqa: F401  ensure model import for metadata
@@ -23,16 +27,16 @@ app.add_middleware(
 # Create DB tables
 Base.metadata.create_all(bind=engine)
 
-# Lightweight migration for SQLite: ensure users.is_admin exists
+# Lightweight migration only for SQLite: ensure users.is_admin exists
 try:
-    from sqlalchemy import text
-    with engine.connect() as conn:
-        # check column existence
-        result = conn.execute(text("PRAGMA table_info(users);"))
-        cols = [row[1] for row in result]
-        if "is_admin" not in cols:
-            conn.execute(text("ALTER TABLE users ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT 0"))
-            conn.commit()
+    if str(engine.url).startswith("sqlite"):
+        from sqlalchemy import text
+        with engine.connect() as conn:
+            result = conn.execute(text("PRAGMA table_info(users);"))
+            cols = [row[1] for row in result]
+            if "is_admin" not in cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT 0"))
+                conn.commit()
 except Exception:
     # best effort; ignore if DB is not SQLite or operation unsupported
     pass
