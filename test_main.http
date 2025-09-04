@@ -1,0 +1,101 @@
+# Test your FastAPI endpoints
+
+# Root
+GET http://127.0.0.1:8000/
+Accept: application/json
+
+###
+# Signup
+POST http://127.0.0.1:8000/auth/signup
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "secret123",
+  "full_name": "User One"
+}
+
+###
+# Login
+POST http://127.0.0.1:8000/auth/login
+Content-Type: application/x-www-form-urlencoded
+
+username=user@example.com&password=secret123
+
+###
+# Profile
+GET http://127.0.0.1:8000/auth/me
+Authorization: Bearer {{token}}
+
+###
+# Create list
+POST http://127.0.0.1:8000/todos/lists
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "My Tasks"
+}
+
+###
+# List lists
+GET http://127.0.0.1:8000/todos/lists
+Authorization: Bearer {{token}}
+
+###
+# Update list
+PATCH http://127.0.0.1:8000/todos/lists/{{list_id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "My Updated Tasks"
+}
+
+###
+# Add item
+POST http://127.0.0.1:8000/todos/lists/{{list_id}}/items
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Buy groceries",
+  "description": "Milk, Eggs",
+  "due_at": "2025-09-05T10:00:00Z"
+}
+
+###
+# Complete item
+POST http://127.0.0.1:8000/todos/items/{{item_id}}/complete
+Authorization: Bearer {{token}}
+
+###
+# Update item
+PATCH http://127.0.0.1:8000/todos/items/{{item_id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "description": "Milk, Eggs, Bread",
+  "completed": true
+}
+
+###
+# Archive list
+POST http://127.0.0.1:8000/todos/lists/{{list_id}}/archive
+Authorization: Bearer {{token}}
+
+###
+# Delete item
+DELETE http://127.0.0.1:8000/todos/items/{{item_id}}
+Authorization: Bearer {{token}}
+
+###
+# Delete list
+DELETE http://127.0.0.1:8000/todos/lists/{{list_id}}
+Authorization: Bearer {{token}}
+
+###
+# Calendar add-event
+POST http://127.0.0.1:8000/calendar/add-event?title=Meeting&start=2025-09-06T09:00:00Z
+Authorization: Bearer {{token}}
