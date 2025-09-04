@@ -14,6 +14,7 @@ class UserOut(BaseModel):
     id: int
     email: EmailStr
     full_name: Optional[str] = None
+    is_admin: bool = False
 
     class Config:
         from_attributes = True

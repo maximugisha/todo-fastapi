@@ -109,3 +109,17 @@ Authorization: Bearer {{token}}
 # Calendar add-event
 POST http://127.0.0.1:8000/calendar/add-event?title=Meeting&start=2025-09-06T09:00:00Z
 Authorization: Bearer {{token}}
+
+###
+# Admin dashboard (requires admin user)
+# Note: only tokens for users with is_admin=true will succeed (no more auto-admin fallback)
+GET http://127.0.0.1:8000/admin/users
+Authorization: Bearer {{token}}
+
+###
+GET http://127.0.0.1:8000/admin/lists
+Authorization: Bearer {{token}}
+
+###
+GET http://127.0.0.1:8000/admin/items
+Authorization: Bearer {{token}}
